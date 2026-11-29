@@ -49,7 +49,7 @@ const assert=(ok,msg)=>{if(!ok)throw Error(msg);console.log('PASS '+msg)};
  await tab('Statistics');await wait();
  await select('statistics-dataset','study_1');await select('statistics-sex','Female');
  await select('statistics-groups',['Control','Dose 0.001']);await select('statistics-method','Welch t-test');
- await page.locator('#statistics-run').click();await wait();await page.waitForFunction(()=>document.getElementById('statistics-message')?.textContent.includes('Completed: Welch t-test'),null,{timeout:60000});
+ await page.locator('#statistics-unit_description').fill('Independent biological unit (synthetic verification)');await page.locator('#statistics-unit_description').blur();await page.waitForTimeout(1000);await page.locator('#statistics-unit_confirmed').check();await page.locator('#statistics-run').click();await wait();await page.waitForFunction(()=>document.getElementById('statistics-message')?.textContent.includes('Completed: Welch t-test'),null,{timeout:60000});
  assert((await page.locator('#statistics-message').innerText()).includes('Completed: Welch t-test'),'explicit statistical comparison executes');
  await page.screenshot({path:path.join(output,'statistics.png'),fullPage:true});
  await tab('Data Manager');

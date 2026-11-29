@@ -1,0 +1,17 @@
+PASS unconfirmed experimental units block inference
+PASS omnibus ANOVA retained
+PASS Tukey post-hoc retained alongside ANOVA
+PASS diagnostic guidance avoids automatic Shapiro switching
+PASS Dunnett also preserves omnibus result
+PASS technical replicates are blocked rather than accepted with a note
+PASS duplicate unit IDs block pseudoreplicated inference
+PASS analysis-2.3.csv downloaded
+PASS analysis-2.3.xlsx downloaded
+PASS reproducibility-2.3.zip downloaded
+PASS analysis-2.3.json downloaded
+PASS project persists both results
+PASS CSV contains both analysis stages
+PASS reopened projects require fresh independence confirmation
+PASS reopening preserves omnibus table
+PASS legacy project loading also clears independence confirmation
+PASS no browser JavaScript errors

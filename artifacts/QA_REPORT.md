@@ -1,6 +1,8 @@
 # Verification reports
 
-Current release: [StatLab 2.2.0 verification](QA_REPORT_2_2.md), including guided import, direct study/treatment checkboxes, source provenance, 526 R assertions and 108 browser checks.
+Current release: [StatLab 2.3.0 verification](QA_REPORT_2_3.md), covering combined ANOVA/post-hoc, experimental-unit safeguards and executed reproducibility bundles.
+
+Previous release: [StatLab 2.2.0 verification](QA_REPORT_2_2.md), including guided import, direct study/treatment checkboxes, source provenance, 526 R assertions and 108 browser checks.
 
 Previous release reports:
 

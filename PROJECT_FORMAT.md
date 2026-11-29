@@ -60,3 +60,9 @@ Settings are saved only after validation. Invalid live drafts are not serialized
 ## StatLab 2.2 interface compatibility
 
 The guided interface uses the existing fields: study checkboxes update `selected`, `settings.view.hidden` and `settings.graph.highlight`; treatment checkboxes update `settings.statistics.groups`. No second selection or statistical settings model was introduced. Source labels use retained `datasets.*.metadata.source` and legacy synthetic-example notes; studies without recorded provenance are labeled as unknown rather than assigned a filename. Presentation rounding, hidden columns and collapsed UI sections do not change project observations or exported numerical results.
+
+## StatLab 2.3 analysis fields
+
+Optional `omnibus_results` stores the retained ANOVA table. `results` remains the last pairwise table (or the omnibus when no post-hoc was run), preserving annotation compatibility. CSV/XLSX and the Results workspace combine both stages without duplicating omnibus-only results. Older projects without the field load an empty table.
+
+`settings.statistics` additionally records `posthoc`, `posthoc_gate`, `design`, `unit_confirmed`, `unit_description` and optional ordered `unit_ids`. The UI clears confirmation after reopening or changes to study/stratum/groups/unit declarations. The saved confirmation documents the last executed analysis, not a certification of study design. Experimental observations remain unchanged. Project format remains v2.

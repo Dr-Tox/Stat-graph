@@ -11,7 +11,7 @@ export_ui <- function(id) {
  shiny::numericInput(ns('dpi'),'PNG resolution (DPI)',300,min=72),
  shiny::downloadButton(ns('png'),'PNG'),shiny::downloadButton(ns('svg'),'SVG'),shiny::downloadButton(ns('pdf'),'PDF'),
  shiny::helpText('Exports use the same cached panel objects as the comparison workspace, with the applied axes and graph settings.'),
- shiny::h3('Results & observations'),shiny::downloadButton(ns('csv'),'Results CSV'),shiny::downloadButton(ns('xlsx'),'Results XLSX'),shiny::downloadButton(ns('data'),'Canonical data CSV')),
+ shiny::h3('Results & observations'),shiny::downloadButton(ns('csv'),'Results CSV'),shiny::downloadButton(ns('xlsx'),'Results XLSX'),shiny::downloadButton(ns('data'),'Canonical data CSV'),shiny::h4('Reproduce locally in R'),shiny::downloadButton(ns('script'),'R script + data + source (.zip)'),shiny::helpText('A standalone bundle with run_analysis.R, project data, exact R sources and renv.lock. Extract before running.')),
  shiny::column(4,shiny::h3('Local projects'),
  shiny::downloadButton(ns('save'),'Save complete project (.json)'),shiny::fileInput(ns('load'),'Reopen a StatLab project',accept='.json'),
  shiny::helpText('Portable, versioned JSON. Data is processed locally; projects contain no executable R code.'),
@@ -43,10 +43,11 @@ project_with_settings <- function(state) {
 export_server <- function(id,state,comparison) shiny::moduleServer(id,function(input,output,session) {
  for(fmt in c('png','svg','pdf')) local({format <- fmt;output[[format]] <- shiny::downloadHandler(
    filename=function() paste0('StatLab_',Sys.Date(),'.',format),content=function(path) export_figure(comparison$figure(),path,format,state$graph$export_width,state$graph$export_height,state$graph$export_dpi))})
- output$csv <- shiny::downloadHandler(filename=function() 'StatLab_results.csv',content=function(path) utils::write.csv(state$project$results,path,row.names=FALSE,na=''))
+ output$script <- shiny::downloadHandler(filename=function() 'StatLab_reproducibility.zip',content=function(path) export_reproducibility_bundle(project_with_settings(state),path))
+ output$csv <- shiny::downloadHandler(filename=function() 'StatLab_results.csv',content=function(path) utils::write.csv(report_results(state$project),path,row.names=FALSE,na=''))
  output$xlsx <- shiny::downloadHandler(filename=function() 'StatLab_results.xlsx',content=function(path) {
    summaries <- tryCatch(summarise_groups(comparison$data()),error=function(e) data.frame(message=conditionMessage(e)))
-   openxlsx::write.xlsx(list(Statistics=state$project$results,Descriptions=summaries,Data=state$project$data),path)
+   openxlsx::write.xlsx(list(Statistics=report_results(state$project),Descriptions=summaries,Data=state$project$data),path)
  })
  output$data <- shiny::downloadHandler(filename=function() 'StatLab_data.csv',content=function(path) utils::write.csv(state$project$data,path,row.names=FALSE))
  output$save <- shiny::downloadHandler(filename=function() paste0('StatLab_',Sys.Date(),'.json'),content=function(path) {

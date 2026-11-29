@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.3.0 — Combined inference, experimental units and reproducible R
+
+- Retain ANOVA and Tukey/Dunnett together, with an explicit significance gate or planned comparisons. Export both stages to CSV/XLSX and persist them in projects.
+- Require independent-unit description/confirmation; block declared technical/dependent designs and optional repeated raw-unit IDs. No automatic reconstruction or hierarchical model is introduced.
+- Interpret exploratory normality/spread diagnostics without automatic test switching.
+- Export a portable R script, data, exact modules and dependency lockfile; test execution outside the app.
+- Improve typography, message wrapping, table selection contrast, keyboard focus and compact omnibus presentation. Clear both inference stages after scientific data edits.
+- Retain existing graph, data, project and statistical calculation functionality.
+
 ## 2.2.0 — Guided data and comparison workflows
 
 - Replace read-only study booleans with direct Compare/Show/Highlight checkboxes. Retain search, arbitrary study counts, ordering and batch actions.

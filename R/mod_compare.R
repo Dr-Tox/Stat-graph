@@ -16,7 +16,7 @@ compare_ui <- function(id) {
    shiny::tags$details(open=TRUE,class='graph-editor',shiny::tags$summary('Graph editor'),graph_ui('graphs'))),
   shiny::div(class='workspace-figure',
    shiny::div(class='figure-toolbar',shiny::actionButton(ns('toggle_editor'),'Show / hide properties',class='properties-toggle'),shiny::actionButton(ns('toggle_legend'),'Collapse / expand legend')),
-   shiny::uiOutput(ns('summary')),plotly::plotlyOutput(ns('plot'),height='760px'),
+   shiny::uiOutput(ns('summary')),shiny::uiOutput(ns('unit_warning')),plotly::plotlyOutput(ns('plot'),height='760px'),
    shiny::tags$details(shiny::tags$summary('Figure diagnostics'),shiny::verbatimTextOutput(ns('diagnostics'))),
    shiny::tags$details(shiny::tags$summary('Exact plotted coordinates'),DT::DTOutput(ns('coordinates')))))
 }
@@ -131,6 +131,7 @@ compare_server <- function(id,state) shiny::moduleServer(id,function(input,outpu
   preparation_count(shiny::isolate(preparation_count())+1L);value
  })
  figure <- shiny::reactive({tryCatch(build_figure(data(),state$axes,state$graph,prepared()),error=function(e) {shiny::validate(shiny::need(FALSE,conditionMessage(e)))})})
+ output$unit_warning <- shiny::renderUI({g <- state$graph;if(g$type %in% c('Mean ± SEM','Mean with CI') || g$error %in% c('SEM','CI')) shiny::div(class='source-card','SEM/CI use supplied rows or n as independent units. Aggregate technical replicates first; plots are exploratory and do not establish independence.')})
  output$plot <- plotly::renderPlotly(interactive_figure(figure()))
  output$diagnostics <- shiny::renderText(paste(c(figure()$notes,'No observations are changed by graph editing or transformations.',paste('Numeric preparations:',preparation_count(),'(cosmetic edits reuse the prepared data)')),collapse='\n'))
  output$coordinates <- DT::renderDT(DT::datatable(figure()$coordinates,options=list(scrollX=TRUE,pageLength=5)))

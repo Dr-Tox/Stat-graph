@@ -11,13 +11,25 @@ statistics_ui <- function(id) {
     shiny::actionButton(ns('all_groups'),'Select all treatments'),shiny::actionButton(ns('no_groups'),'Clear treatments')),
    shiny::div(class='workflow-card',shiny::h3('3. Choose a method'),
     shiny::selectInput(ns('method'),'Statistical method',stat_methods),shiny::uiOutput(ns('method_help')),
-    shiny::conditionalPanel(paste0("input['",ns('method'),"'] == 'Dunnett'"),shiny::selectInput(ns('control'),'Control treatment',choices=character())),
+    shiny::conditionalPanel(paste0("input['",ns('method'),"'] == 'One-way ANOVA'"),
+     shiny::selectInput(ns('posthoc'),'Post-hoc comparisons',c('None','Tukey','Dunnett')),
+     shiny::checkboxInput(ns('posthoc_gate'),'Only run post-hoc if omnibus p < alpha',TRUE),
+     shiny::helpText('Tukey: all pairs. Dunnett: treatments vs control. Disable the gate only for explicitly planned comparisons; adjusted p-values are retained.')),
+    shiny::conditionalPanel(paste0("input['",ns('method'),"'] == 'Dunnett' || (input['",ns('method'),"'] == 'One-way ANOVA' && input['",ns('posthoc'),"'] == 'Dunnett')"),shiny::selectInput(ns('control'),'Control treatment',choices=character())),
     shiny::tags$details(shiny::tags$summary('Significance and multiple comparisons'),shiny::numericInput(ns('alpha'),'Significance threshold (alpha)',.05,min=.001,max=.5),
      shiny::conditionalPanel(paste0("input['",ns('method'),"'] == 'Dunn'"),shiny::selectInput(ns('adjust'),'Dunn p-value adjustment',stats::p.adjust.methods,selected='holm'))),
+    shiny::tags$details(open=TRUE,shiny::tags$summary('Experimental unit — required before inference'),
+     shiny::selectInput(ns('design'),'What do the rows / summary n represent?',c('Independent biological units'='independent','Technical replicates / multiple wells per biological unit'='technical','Paired, repeated or clustered observations'='dependent')),
+     shiny::textInput(ns('unit_description'),'Independent unit (e.g. donor, independent culture preparation)'),
+     shiny::helpText('Different wells from one donor or culture are not automatically independent biological replicates. For summaries, n must count independent units. Design cannot be inferred from numerical values.'),
+     shiny::tags$details(shiny::tags$summary('Selected rows: original order for optional unit IDs'),DT::DTOutput(ns('selected_rows'))),
+     shiny::textAreaInput(ns('unit_ids'),'Optional unit IDs: one per selected raw row, in original row order',rows=3),
+     shiny::checkboxInput(ns('unit_confirmed'),'I verified independence and that n counts experimental units',FALSE)),
     shiny::actionButton(ns('run'),'Run comparison',class='btn-primary'))),
    shiny::mainPanel(width=8,shiny::uiOutput(ns('origin')),shiny::uiOutput(ns('selection_status')),
     shiny::div(class='workflow-card',shiny::h3('Your selected treatments'),DT::DTOutput(ns('descriptive'))),
-    shiny::div(class='workflow-card',shiny::h3('Analysis result'),shiny::verbatimTextOutput(ns('message')),shiny::checkboxInput(ns('result_details'),'Show all result details',FALSE),DT::DTOutput(ns('result'))),
+    shiny::div(class='workflow-card',shiny::h3('Last executed analysis'),shiny::helpText('Changing the selection does not rerun inference. Run comparison to update these results.'),shiny::h4('Omnibus ANOVA'),DT::DTOutput(ns('omnibus')),shiny::h4('Comparison results'),shiny::verbatimTextOutput(ns('message')),shiny::checkboxInput(ns('result_details'),'Show all result details',FALSE),DT::DTOutput(ns('result'))),
+    shiny::div(class='workflow-card',shiny::h3('Design and test guidance'),shiny::verbatimTextOutput(ns('guidance'))),
     shiny::tags$details(shiny::tags$summary('Raw-data diagnostics and assumptions'),shiny::plotOutput(ns('qq'),height='280px'),shiny::verbatimTextOutput(ns('diagnostics'))))))
 }
 statistics_server <- function(id,state) shiny::moduleServer(id,function(input,output,session) {
@@ -63,18 +75,25 @@ statistics_server <- function(id,state) shiny::moduleServer(id,function(input,ou
  shiny::observeEvent(input$run,{
   tryCatch({
    if(!length(input$groups)) fail('Explicitly select the experimental groups to analyze.')
-   res <- run_analysis(selected(),input$method,control=input$control,alpha=input$alpha,adjust=input$adjust)
    settings <- list(dataset=input$dataset,endpoint=input$endpoint,groups=input$groups,control=input$control,method=input$method,alpha=input$alpha,adjust=input$adjust,strata=stats::setNames(lapply(factors,function(nm) input[[nm]]),factors))
-   p <- state$project;p$results <- res;p$analysis_context <- analysis_context(selected(),settings,res);state$project <- p;state$stats_settings <- settings
-   message(paste('Completed:',input$method,'·',stat_assumptions(input$method)))
+   settings$posthoc <- if(input$method=='One-way ANOVA') input$posthoc %||% 'None' else 'None'
+   settings$posthoc_gate <- isTRUE(input$posthoc_gate);settings$design <- input$design;settings$unit_confirmed <- isTRUE(input$unit_confirmed);settings$unit_description <- input$unit_description
+   settings$unit_ids <- if(nzchar(trimws(input$unit_ids %||% ''))) strsplit(trimws(input$unit_ids),'\n')[[1]] else character()
+   fit <- run_analysis_plan(selected(),settings);res <- fit$results
+   p <- state$project;p$omnibus_results <- fit$omnibus;p$results <- res;p$analysis_context <- analysis_context(selected(),settings,res);state$project <- p;state$stats_settings <- settings
+   message(paste('Completed:',input$method,if(settings$posthoc!='None') paste('+',settings$posthoc),fit$note,'·',stat_assumptions(input$method)))
   },error=function(e) {message(conditionMessage(e));shiny::showNotification(conditionMessage(e),type='error',duration=10)})
  })
+ shiny::observeEvent(list(input$dataset,input$endpoint,input$groups,input$design,input$unit_description,input$unit_ids,lapply(factors,function(nm) input[[nm]])),shiny::updateCheckboxInput(session,'unit_confirmed',value=FALSE),ignoreInit=TRUE)
+ output$selected_rows <- DT::renderDT({d <- selected();shiny::validate(shiny::need(nrow(d)>0,'Select groups first.'));DT::datatable(data.frame(Row=seq_len(nrow(d)),d[c('treatment','dose','mode','value','mean','n')]),rownames=FALSE,options=list(scrollX=TRUE))})
+ output$omnibus <- DT::renderDT({d <- state$project$omnibus_results;shiny::validate(shiny::need(!is.null(d) && nrow(d)>0,'Run one-way ANOVA to retain an omnibus table here.'));DT::formatSignif(DT::datatable(d[intersect(c('method','statistic','df','residual_df','p','alpha','sample_sizes'),names(d))],rownames=FALSE,options=list(scrollX=TRUE)),columns=intersect(c('statistic','df','residual_df','p','alpha'),names(d)),digits=6)})
+ output$guidance <- shiny::renderText(diagnostic_guidance(selected()))
  output$message <- shiny::renderText(message())
  output$result <- DT::renderDT({
   d <- state$project$results
   primary <- intersect(c('comparison','p','estimate','lower','upper','df','correction','sample_sizes','confidence'),names(d))
   shown <- if(isTRUE(input$result_details)) names(d) else primary
-  tab <- DT::datatable(d[shown],rownames=FALSE,options=list(scrollX=TRUE))
+  tab <- DT::datatable(d[shown],class='compact nowrap',rownames=FALSE,options=list(scrollX=TRUE))
   numeric <- shown[vapply(d[shown],is.numeric,logical(1))];if(length(numeric)) tab <- DT::formatSignif(tab,columns=numeric,digits=6)
   tab
  })
@@ -83,8 +102,12 @@ statistics_server <- function(id,state) shiny::moduleServer(id,function(input,ou
  output$qq <- shiny::renderPlot({r <- residuals();shiny::req(length(r)>2);stats::qqnorm(r,main='Q–Q plot of within-group residuals');stats::qqline(r,col='#0072B2')})
  output$diagnostics <- shiny::renderPrint({r <- residuals(); if(length(r)>=3 && length(r)<=5000 && stats::sd(r)>0) print(stats::shapiro.test(r));cat('\nResidual normality is descriptive; independence comes from the experimental design.\n');d <- selected();if(length(unique(d$treatment))>1) print(stats::fligner.test(value~treatment,data=d))})
  shiny::observeEvent(state$restore,{
-  s <- state$stats_settings;if(!length(s)) {pending_restore(NULL);return()};pending_restore(s)
-  for(nm in intersect(names(s),c('dataset','endpoint','control','method','adjust'))) shiny::updateSelectInput(session,nm,selected=s[[nm]])
+  shiny::updateCheckboxInput(session,'unit_confirmed',value=FALSE)
+  message('Stored results describe the last executed analysis. Reconfirm units and run a comparison to update inference.')
+  s <- state$stats_settings;if(!length(s)) {shiny::updateSelectInput(session,'posthoc',selected='None');shiny::updateSelectInput(session,'design',selected='independent');shiny::updateTextInput(session,'unit_description',value='');pending_restore(NULL);return()};pending_restore(s)
+  shiny::updateSelectInput(session,'posthoc',selected=s$posthoc %||% 'None');shiny::updateSelectInput(session,'design',selected=s$design %||% 'independent')
+  for(nm in intersect(names(s),c('dataset','endpoint','control','method','adjust','posthoc','design'))) shiny::updateSelectInput(session,nm,selected=s[[nm]])
+  shiny::updateTextInput(session,'unit_description',value=s$unit_description %||% '');shiny::updateTextAreaInput(session,'unit_ids',value=paste(unlist(s$unit_ids),collapse='\n'));shiny::updateCheckboxInput(session,'unit_confirmed',value=FALSE);shiny::updateCheckboxInput(session,'posthoc_gate',value=s$posthoc_gate %||% TRUE)
   shiny::updateNumericInput(session,'alpha',value=s$alpha);shiny::updateCheckboxGroupInput(session,'groups',selected=unlist(s$groups))
  },ignoreInit=TRUE)
 })

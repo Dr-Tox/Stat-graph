@@ -30,6 +30,7 @@ load_project <- function(path) {
   existing <- suppressWarnings(as.integer(sub('study_','',names(p$datasets),fixed=TRUE)))
   if (anyNA(existing) || any(existing >= p$next_id)) fail('Project counter could overwrite study identities.')
   p$results <- restore_result_rows(p$results)
+  p$omnibus_results <- restore_result_rows(p$omnibus_results)
   if(length(p$settings$graph)) p$settings$graph <- normalize_settings(p$settings$graph,graph_defaults())
   if(length(p$settings$axes)) p$settings$axes <- normalize_settings(p$settings$axes,axis_settings())
   p$reproducibility$loaded_project_version <- original_version

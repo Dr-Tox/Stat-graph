@@ -37,3 +37,11 @@ h3{font-size:21px}h4{font-size:16px}.shiny-plot-output,.plotly{background:white;
 .workflow-card .checkbox label {white-space:normal;}
 .guided-workspace .well {background:transparent;border:none;box-shadow:none;padding:0 16px 0 0;}
 @media(max-width:767px){.guided-workspace{padding:8px}.workflow-card{padding:14px}.guided-workspace .well{padding:0}}
+/* Scientific workflow: consistent hierarchy, readable messages and keyboard focus. */
+.workflow-card h4 {font-size:16px;color:#254c5a;margin-top:18px;}
+.workflow-card .btn-primary {min-height:42px;padding:9px 18px;font-weight:600;}
+.guided-workspace pre {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;border:1px solid #dce5ed;background:#f7fafc;padding:14px;}
+.guided-workspace details {margin:14px 0;padding:10px 0;border-top:1px solid #e0e8ee;}
+.guided-workspace summary {cursor:pointer;font-weight:600;color:#146c78;}
+input:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible {outline:3px solid #33a0ad;outline-offset:3px;}
+table.dataTable tbody tr.selected > td {background:#dff0f3 !important;color:#203844 !important;box-shadow:none !important;}

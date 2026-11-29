@@ -1,10 +1,22 @@
-# StatLab 2.2.0
+# StatLab 2.3.0
 
-Version 2.2.0 adds guided import, clear study provenance and direct study/treatment selection while retaining the existing scientific functionality and the 2.1.1 plotting fixes. See [CHANGELOG.md](CHANGELOG.md) and [verification](artifacts/QA_REPORT_2_2.md).
+Version 2.3.0 adds combined ANOVA/post-hoc, experimental-unit safeguards, interpreted diagnostics and a reproducible R export while retaining the existing visualization and guided data workflows. See [CHANGELOG.md](CHANGELOG.md) and [verification](artifacts/QA_REPORT_2_3.md).
 
 A local, modular R Shiny workspace for comparing independent studies that share a scientific endpoint, including studies with non-overlapping dose ranges. There is **no software-imposed dataset-count limit**. The default home loads four clearly synthetic studies spanning 0 to 10,000 mg/kg/day.
 
 
+
+## New in 2.3: Combined inference and reproducibility
+
+Select **One-way ANOVA**, then choose **None**, **Tukey** (all pairs) or **Dunnett** (against the selected control) under Post-hoc comparisons. Both the omnibus and pairwise tables remain visible and are exported together. By default post-hoc runs only if omnibus p < alpha; disable this gate only for explicitly planned comparisons. No test is switched automatically.
+
+**Experimental units must be confirmed before each new analysis selection.** Describe the independently randomized biological unit. Technical replicate wells/readings are not automatically independent n. Declared technical, paired, repeated or clustered designs are blocked by this independent-group engine. Aggregate technical replicates upstream using a scientifically specified rule, or use a suitable hierarchical/paired model outside StatLab. For summaries, mean/SD/n must describe independent units. Optional IDs require one ID per selected raw row in the displayed original row order; duplicate IDs are rejected, including duplicates across treatments. These checks do not infer or certify the experimental design. SEM/CI figures also disclose the independence assumption; plots do not automatically aggregate technical replicates. Older projects retain results, but need fresh unit confirmation before rerunning inference.
+
+Diagnostics provide exploratory residual-normality/spread flags and guidance conditional on group count and raw/summary availability. They cannot establish independence. A Shapiro p-value is not a test-selection algorithm; review Q–Q patterns, outliers, sample sizes and variance assumptions together. Multi-group heteroscedastic alternatives remain outside the current engine. Rank tests require raw data and do not automatically test mean differences.
+
+In **Export / Projects**, download **R script + data + source (.zip)**. Extract it, set the working directory to that folder and run `Rscript run_analysis.R`. It includes `project.json`, exact local R modules and `renv.lock`, regenerating the current figure and last confirmed analysis. Restore dependencies separately if needed; nothing is installed or uploaded automatically. Legacy unconfirmed analyses stop with an explanation. The bundle contains experimental data, so store/share it accordingly.
+
+See [2.3 verification](artifacts/QA_REPORT_2_3.md). The statistical calculation engine remains unchanged; `zip`, already pinned as an openxlsx dependency, is now declared directly for portable archive creation.
 
 ## New in 2.2: Guided workflows
 

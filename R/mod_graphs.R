@@ -55,6 +55,7 @@ build_figure <- function(d,a=axis_settings(),g=graph_defaults(),prepared=NULL) {
  if(any(d$mode=='summary' & (is.na(d$n) | is.na(d$sd)))) notes <- c(notes,'Some supplied summaries lack n or SD: unsupported interval types and inference are unavailable.')
  if(any(is.na(z$ymin)) && !g$type %in% c('Scatter','Individual points','Boxplot','Violin') && g$error!='None') notes <- c(notes,'Some group uncertainty is unavailable: those groups have points without error bars.')
  if(g$type=='Mean with CI' || g$error=='CI') notes <- c(notes,'Confidence intervals are 95% per-group t intervals, not simultaneous intervals.')
+ if(g$type %in% c('Mean ± SEM','Mean with CI') || g$error %in% c('SEM','CI')) notes <- c(notes,'SEM/CI assume supplied rows or n are independent units. Aggregate technical replicates to biological units first; visualization does not verify independence.')
  total <- nrow(z)
  if(a$x$scale=='log10' && any(z$.x<0)) notes <- c(notes,sprintf('%d negative X observations excluded from log10.',sum(z$.x<0)))
  separate <- a$x$scale=='log10' && a$zero=='separate' && any(z$.x==0)

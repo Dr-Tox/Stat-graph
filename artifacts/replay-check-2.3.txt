@@ -1,0 +1,4 @@
+Exported browser bundle executed outside Shiny.
+Rows: 4
+Maximum absolute p-value difference: 0.0
+PDF bytes: 22827
