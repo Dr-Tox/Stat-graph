@@ -6,6 +6,10 @@ stat_assumptions <- function(method) {
 }
 run_analysis <- function(d,method,groups=NULL,control=NULL,alpha=.05,adjust='holm') {
  validate_data(d)
+ # Summary rows without both n and SD remain valid for visualization, but cannot
+ # support inferential or descriptive-statistics output with uncertainty estimates.
+ if(any(d$mode=='summary') && any(!is.finite(d$n[d$mode=='summary']) | !is.finite(d$sd[d$mode=='summary'])))
+   fail('Statistical analyses require a mapped sample size (n) and SD for every summary group. This dataset can still be used for graphs.')
  if(!method %in% stat_methods) fail('Unsupported statistical method.')
  if(length(unique(d$dataset_id))!=1 || length(unique(d$endpoint))!=1) fail('Inference requires exactly one independent study and endpoint; studies are never pooled automatically.')
  if(any(vapply(d[factors],function(x) length(unique(x))>1,logical(1)))) fail('Select one level of every experimental stratum before inference. Do not pool sex, generation, exposure, collection time or subgroup.')

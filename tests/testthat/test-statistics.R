@@ -39,3 +39,22 @@ testthat::test_that('rank methods match R and unsupported summary inference is r
  d$dataset_id <- 'study_1';d$sex[1] <- 'Female';testthat::expect_error(run_analysis(d,'One-way ANOVA'),'stratum')
  testthat::expect_error(run_analysis(stat_data(),'fabricate'),'Unsupported')
 })
+
+testthat::test_that('summary data without n or SD is graph-only and cannot run any statistics', {
+ d <- stat_data()
+ sm <- summarise_groups(d)
+ sm$value <- NA_real_
+ sm$mode <- 'summary'
+ sm$n <- NA_real_
+ for(method in stat_methods) {
+  testthat::expect_error(run_analysis(sm,method), 'require a mapped sample size')
+ }
+ sm$n <- 12
+ sm$sd <- NA_real_
+ for(method in stat_methods) {
+  testthat::expect_error(run_analysis(sm,method), 'require a mapped sample size')
+ }
+ # The same statistical methods remain available for complete raw observations.
+ testthat::expect_silent(run_analysis(d,'Descriptive statistics'))
+ testthat::expect_silent(run_analysis(d,'Welch t-test',groups=unique(d$treatment)[1:2]))
+})

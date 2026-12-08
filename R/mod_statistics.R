@@ -66,12 +66,14 @@ statistics_server <- function(id,state) shiny::moduleServer(id,function(input,ou
  output$origin <- shiny::renderUI({shiny::req(input$dataset);source_card(state$project$datasets[[input$dataset]],base())})
  output$selection_status <- shiny::renderUI({
   d <- scoped();groups <- intersect(input$groups,unique(d$treatment))
-  shiny::div(class=if(length(groups)) 'source-card' else 'empty-guide',
-   if(!length(groups)) 'Choose treatments in step 2. Their sample sizes and summaries will appear here before you run a test.' else paste(length(groups),'treatments selected ·',nrow(d[d$treatment %in% groups,,drop=FALSE]),'stored rows'),
+  ready <- statistics_ready()
+  shiny::div(class=if(!length(groups)) 'empty-guide' else if(!ready) 'alert alert-warning' else 'source-card',
+   if(!length(groups)) 'Choose treatments in step 2. Their sample sizes and summaries will appear here before you run a test.' else if(!ready) 'Statistics unavailable: at least one summary group is missing SD or n. Graphs remain available in Compare Datasets.' else paste(length(groups),'treatments selected ·',nrow(d[d$treatment %in% groups,,drop=FALSE]),'stored rows'),
    shiny::div(paste(vapply(factors[vapply(d[factors],function(x) any(x!='Unspecified'),logical(1))],function(nm) paste(tools::toTitleCase(gsub('_',' ',nm)),paste(unique(d[[nm]]),collapse=', '),sep=': '),character(1)),collapse=' · ')))
  })
  output$method_help <- shiny::renderUI({shiny::helpText(stat_assumptions(input$method))})
  selected <- shiny::reactive({d <- scoped();d[d$treatment %in% input$groups,,drop=FALSE]})
+ statistics_ready <- shiny::reactive({d <- selected(); if(!nrow(d)) return(FALSE); summary <- d$mode=='summary'; !any(summary) || all(is.finite(d$n[summary]) & d$n[summary]>=2 & is.finite(d$sd[summary]) & d$sd[summary]>=0)})
  shiny::observeEvent(input$run,{
   tryCatch({
    if(!length(input$groups)) fail('Explicitly select the experimental groups to analyze.')
@@ -87,7 +89,7 @@ statistics_server <- function(id,state) shiny::moduleServer(id,function(input,ou
  shiny::observeEvent(list(input$dataset,input$endpoint,input$groups,input$design,input$unit_description,input$unit_ids,lapply(factors,function(nm) input[[nm]])),shiny::updateCheckboxInput(session,'unit_confirmed',value=FALSE),ignoreInit=TRUE)
  output$selected_rows <- DT::renderDT({d <- selected();shiny::validate(shiny::need(nrow(d)>0,'Select groups first.'));DT::datatable(data.frame(Row=seq_len(nrow(d)),d[c('treatment','dose','mode','value','mean','n')]),rownames=FALSE,options=list(scrollX=TRUE))})
  output$omnibus <- DT::renderDT({d <- state$project$omnibus_results;shiny::validate(shiny::need(!is.null(d) && nrow(d)>0,'Run one-way ANOVA to retain an omnibus table here.'));DT::formatSignif(DT::datatable(d[intersect(c('method','statistic','df','residual_df','p','alpha','sample_sizes'),names(d))],rownames=FALSE,options=list(scrollX=TRUE)),columns=intersect(c('statistic','df','residual_df','p','alpha'),names(d)),digits=6)})
- output$guidance <- shiny::renderText(diagnostic_guidance(selected()))
+ output$guidance <- shiny::renderText(if(statistics_ready()) diagnostic_guidance(selected()) else 'Statistical analyses are unavailable because one or more summary groups lack SD and/or n. Graphs remain available in Compare Datasets.')
  output$message <- shiny::renderText(message())
  output$result <- DT::renderDT({
   d <- state$project$results
@@ -97,7 +99,7 @@ statistics_server <- function(id,state) shiny::moduleServer(id,function(input,ou
   numeric <- shown[vapply(d[shown],is.numeric,logical(1))];if(length(numeric)) tab <- DT::formatSignif(tab,columns=numeric,digits=6)
   tab
  })
- output$descriptive <- DT::renderDT({d <- selected();shiny::validate(shiny::need(nrow(d)>0,'Tick treatment checkboxes in step 2 to preview their summaries.'));summary <- summarise_groups(d,1-input$alpha);cols <- c('treatment','dose','mean','sd','n','se','lower','upper');tab <- DT::datatable(summary[cols],rownames=FALSE,colnames=c('Treatment','Dose','Mean','SD','n','SEM','CI lower','CI upper'),options=list(scrollX=TRUE));DT::formatSignif(tab,columns=c('mean','sd','se','lower','upper'),digits=6)})
+ output$descriptive <- DT::renderDT({d <- selected();shiny::validate(shiny::need(nrow(d)>0,'Tick treatment checkboxes in step 2 to preview their summaries.'),shiny::need(statistics_ready(),'Statistics are unavailable because summary data require SD and n. Graphs remain available.'));summary <- summarise_groups(d,1-input$alpha);cols <- c('treatment','dose','mean','sd','n','se','lower','upper');tab <- DT::datatable(summary[cols],rownames=FALSE,colnames=c('Treatment','Dose','Mean','SD','n','SEM','CI lower','CI upper'),options=list(scrollX=TRUE));DT::formatSignif(tab,columns=c('mean','sd','se','lower','upper'),digits=6)})
  residuals <- shiny::reactive({d <- selected();shiny::req(nrow(d),all(d$mode=='raw'));d$value-ave(d$value,d$treatment,FUN=mean)})
  output$qq <- shiny::renderPlot({r <- residuals();shiny::req(length(r)>2);stats::qqnorm(r,main='Q–Q plot of within-group residuals');stats::qqline(r,col='#0072B2')})
  output$diagnostics <- shiny::renderPrint({r <- residuals(); if(length(r)>=3 && length(r)<=5000 && stats::sd(r)>0) print(stats::shapiro.test(r));cat('\nResidual normality is descriptive; independence comes from the experimental design.\n');d <- selected();if(length(unique(d$treatment))>1) print(stats::fligner.test(value~treatment,data=d))})
