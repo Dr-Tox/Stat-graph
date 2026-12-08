@@ -65,6 +65,8 @@ data_server <- function(id,state) shiny::moduleServer(id,function(input,output,s
  shiny::observeEvent(input$files,guard({
    files <- input$files; tabs <- lapply(seq_len(nrow(files)),function(i) read_table_file(files$datapath[i],files$name[i],input$sheet))
    names(tabs) <- make.unique(files$name); sources(tabs)
+   guessed <- infer_import_mapping(names(tabs[[1]]),'summary')
+   if(guessed[['dose']]!='(none)' && guessed[['mean']]!='(none)' && guessed[['sd']]!='(none)') shiny::updateRadioButtons(session,'mode',selected='summary')
    shiny::updateSelectInput(session,'file',choices=names(tabs),selected=names(tabs)[1])
  }))
  shiny::observeEvent(input$sheet,{
@@ -73,7 +75,9 @@ data_server <- function(id,state) shiny::moduleServer(id,function(input,output,s
  shiny::observeEvent(input$read_paste,guard({
    sep <- if(grepl('\t',input$paste,fixed=TRUE)) '\t' else ','
    tab <- utils::read.table(text=input$paste,header=TRUE,sep=sep,stringsAsFactors=FALSE,check.names=FALSE)
-   sources(list('Manual table'=tab)); shiny::updateSelectInput(session,'file',choices='Manual table',selected='Manual table')
+   sources(list('Manual table'=tab)); guessed <- infer_import_mapping(names(tab),'summary')
+   if(guessed[['dose']]!='(none)' && guessed[['mean']]!='(none)' && guessed[['sd']]!='(none)') shiny::updateRadioButtons(session,'mode',selected='summary')
+   shiny::updateSelectInput(session,'file',choices='Manual table',selected='Manual table')
  }))
  source <- shiny::reactive({shiny::req(input$file); sources()[[input$file]]})
  output$import_status <- shiny::renderUI({
