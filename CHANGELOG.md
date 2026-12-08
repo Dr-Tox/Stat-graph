@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.1 — Header-aware import and graph-only incomplete summaries
+
+- Infer column roles from normalized source headers, including dose, study, sex, generation, species, mean, SD and sample size; pair SD columns with their corresponding response columns.
+- Detect common summary-table layouts and retain the original source table for adding additional endpoints.
+- Keep SD and n optional for import and visualization. If either is missing from any summary group, block all statistical analyses and show an explicit graph-only warning; raw individual-level data retain the existing statistical workflow.
+- No statistical formulas or methods were changed.
+
+
 ## 2.3.0 — Combined inference, experimental units and reproducible R
 
 - Retain ANOVA and Tukey/Dunnett together, with an explicit significance gate or planned comparisons. Export both stages to CSV/XLSX and persist them in projects.
