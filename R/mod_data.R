@@ -98,9 +98,9 @@ data_server <- function(id,state) shiny::moduleServer(id,function(input,output,s
    required <- intersect(keys,c('dose',if(input$mode=='raw') 'value' else 'mean'))
    mapped_n <- input$map_n %||% suggested[['n']] %||% '(none)'
    mapped_sd <- input$map_sd %||% suggested[['sd']] %||% '(none)'
-   warning <- if(input$mode=='summary' && (identical(mapped_n,'(none)') || identical(mapped_sd,'(none)')))
+   warning <- if(input$mode=='summary' && (identical(mapped_n,'(none)') || identical(mapped_sd,'(none)'))) {
      shiny::div(class='alert alert-warning',role='alert','Sample size (n) and/or SD is not mapped. You can import and create graphs, but statistical inference will be unavailable for this endpoint.')
-     else NULL
+   } else NULL
    shiny::tagList(if(input$format=='wide') shiny::selectizeInput(ns('wide'),'Measurement columns (numeric dose headers)',cols,multiple=TRUE),
     lapply(required,field),shiny::tags$details(open=TRUE,shiny::tags$summary('Optional SD, sample size, groups, study IDs, species and endpoint / unit columns'),
       lapply(setdiff(keys,required),field)),warning)
