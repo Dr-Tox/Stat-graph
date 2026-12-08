@@ -59,7 +59,7 @@ data_server <- function(id,state) shiny::moduleServer(id,function(input,output,s
  shiny::observeEvent(input$mode,{shiny::updateSelectInput(session,'format',choices=if(input$mode=='summary') c('One group per row'='long') else c('One dose and response per row'='long','Doses in column headers'='wide'),selected=if(input$mode=='summary') 'long' else shiny::isolate(input$format %||% 'long'))})
  guard <- function(expr) tryCatch(force(expr),error=function(e) {table_refresh(table_refresh()+1L);shiny::showNotification(conditionMessage(e),type='error',duration=12)})
  shiny::observeEvent(list(sources(),input$file,input$mode,input$format,input$endpoint,input$dose_unit,input$response_unit,input$target_dose,input$target_response,
-  lapply(c('dataset_id','endpoint','dose_unit','response_unit','dose','value','mean','sd','n','treatment',factors),function(key) input[[paste0('map_',key)]])),{
+  lapply(c('dataset_id','endpoint','dose_unit','response_unit','dose','value','mean','sd','n','treatment','species',factors),function(key) input[[paste0('map_',key)]])),{
   import_message(NULL);shiny::updateCheckboxInput(session,'confirm_endpoint',value=FALSE)
  },ignoreInit=TRUE)
  shiny::observeEvent(input$files,guard({
@@ -82,21 +82,30 @@ data_server <- function(id,state) shiny::moduleServer(id,function(input,output,s
  })
  output$preview <- DT::renderDT({shiny::req(source()); DT::datatable(head(source(),100),options=list(scrollX=TRUE,pageLength=5))})
  output$mapping <- shiny::renderUI({
-   shiny::req(source()); cols <- names(source()); ns <- session$ns
-   keys <- c('dataset_id','endpoint','dose_unit','response_unit',if(input$format!='wide') 'dose',if(input$format!='wide') if(input$mode=='raw') 'value' else c('mean','sd','n'),'treatment',factors)
-   aliases <- list(dataset_id=c('study_name','dataset_id'),dose=c('dose_mg_kg_day','dose'),value=c('value','response'),mean=c('mean_serumconc_ng_ML','mean'),sd=c('sd_serumconc','sd'),n=c('n'),exposure=c('days_exposed','exposure'))
-   labels <- c(dataset_id='Study identifier (splits a table into independent studies)',endpoint='Biological endpoint column',dose_unit='Dose unit column',response_unit='Response unit column',dose='Dose column',value='Individual response column',mean='Group mean column',sd='Standard deviation (SD) column',n='Sample size (n) column',treatment='Treatment / group name',sex='Sex',generation='Generation',exposure='Exposure duration',collection_time='Collection time',subgroup='Other experimental subgroup')
-   field <- function(key) {candidate <- intersect(aliases[[key]] %||% key,cols);shiny::selectInput(ns(paste0('map_',key)),labels[[key]],c('Not in this table'='(none)',stats::setNames(cols,cols)),selected=if(length(candidate)) candidate[1] else '(none)')}
-   required <- intersect(keys,c('dose','value','mean','sd','n'))
+   tab <- source(); cols <- names(tab); ns <- session$ns
+   keys <- c('dataset_id','endpoint','dose_unit','response_unit',if(input$format!='wide') 'dose',if(input$format!='wide') if(input$mode=='raw') 'value' else c('mean','sd','n'),'treatment','species',factors)
+   suggested <- infer_import_mapping(cols,input$mode)
+   labels <- c(dataset_id='Study identifier (splits a table into independent studies)',endpoint='Biological endpoint column',dose_unit='Dose unit column',response_unit='Response unit column',dose='Dose column',value='Individual response column',mean='Group mean column',sd='Standard deviation (SD) column — optional',n='Sample size (n) column — optional for plots',treatment='Treatment / group name',species='Species / model column',sex='Sex',generation='Generation',exposure='Exposure duration',collection_time='Collection time',subgroup='Other experimental subgroup')
+   field <- function(key) {
+     selected <- suggested[[key]] %||% '(none)'
+     if(!selected %in% c('(none)',cols)) selected <- '(none)'
+     shiny::selectInput(ns(paste0('map_',key)),labels[[key]],c('Not in this table'='(none)',stats::setNames(cols,cols)),selected=selected)
+   }
+   required <- intersect(keys,c('dose',if(input$mode=='raw') 'value' else 'mean'))
+   warning <- if(input$mode=='summary' && (!nzchar(input$map_n %||% '') || identical(input$map_n,'(none)')))
+     shiny::div(class='alert alert-warning',role='alert','No sample-size (n) column is mapped. You can import and create graphs, but statistical inference will be unavailable for this endpoint.')
+     else NULL
    shiny::tagList(if(input$format=='wide') shiny::selectizeInput(ns('wide'),'Measurement columns (numeric dose headers)',cols,multiple=TRUE),
-    lapply(required,field),shiny::tags$details(shiny::tags$summary('Optional groups, study IDs and columns for endpoints / units'),lapply(setdiff(keys,required),field)))
+    lapply(required,field),shiny::tags$details(open=TRUE,shiny::tags$summary('Optional SD, sample size, groups, study IDs, species and endpoint / unit columns'),
+      lapply(setdiff(keys,required),field)),warning)
  })
+ shiny::outputOptions(output,'mapping',suspendWhenHidden=FALSE)
  shiny::observeEvent(input$import,guard({
    if(input$mode=='summary' && input$format=='wide') fail('Summary data requires one group per row. Use the summary template.')
    if(!isTRUE(input$confirm_endpoint)) fail('Confirm endpoint identity and mappings before importing.')
    tabs <- if(input$all_files) sources() else sources()[input$file]
    if(!length(tabs)) fail('Load a source table first.')
-   mapping <- stats::setNames(lapply(c('dataset_id','endpoint','dose_unit','response_unit','dose','value','mean','sd','n','treatment',factors),function(key) input[[paste0('map_',key)]] %||% '(none)'),c('dataset_id','endpoint','dose_unit','response_unit','dose','value','mean','sd','n','treatment',factors))
+   mapping <- stats::setNames(lapply(c('dataset_id','endpoint','dose_unit','response_unit','dose','value','mean','sd','n','treatment','species',factors),function(key) input[[paste0('map_',key)]] %||% '(none)'),c('dataset_id','endpoint','dose_unit','response_unit','dose','value','mean','sd','n','treatment','species',factors))
    p <- state$project
    for(filename in names(tabs)) {
      tab <- tabs[[filename]]
@@ -108,7 +117,9 @@ data_server <- function(id,state) shiny::moduleServer(id,function(input,output,s
      for(nm in names(pieces)) {
        d <- map_table(pieces[[nm]],mapping,input$mode,input$endpoint,input$dose_unit,input$response_unit,input$target_dose,input$target_response,
          if(input$format=='wide') input$wide else NULL)
-       p <- add_dataset(p,d,nm,list(species=input$species,notes=input$notes,source=filename,source_table=pieces[[nm]]),
+       species_col <- mapping$species
+       species_value <- if(!is.null(species_col) && species_col!='(none)' && species_col %in% names(pieces[[nm]])) paste(unique(stats::na.omit(as.character(pieces[[nm]][[species_col]]))),collapse=', ') else input$species
+       p <- add_dataset(p,d,nm,list(species=species_value,notes=input$notes,source=filename,source_table=pieces[[nm]]),
          list(columns=mapping,mode=input$mode,endpoint=input$endpoint,source_dose_unit=input$dose_unit,source_response_unit=input$response_unit))
      }
    }
