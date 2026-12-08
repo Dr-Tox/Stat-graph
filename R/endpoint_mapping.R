@@ -1,3 +1,59 @@
+
+# Match real-world column headers without requiring a fixed naming convention.
+normalize_import_header <- function(x) {
+  x <- iconv(as.character(x), from="", to="ASCII//TRANSLIT")
+  tolower(gsub("[^a-z0-9]", "", x))
+}
+infer_import_mapping <- function(columns, mode=c("raw","summary")) {
+  mode <- match.arg(mode)
+  norm <- normalize_import_header(columns)
+  aliases <- list(
+    dataset_id=c("study","studyid","studyname","dataset","datasetid","experiment","experimentid"),
+    endpoint=c("endpoint","outcome","parameter","measurementtype"),
+    dose_unit=c("doseunit","exposureunit","concentrationunit"),
+    response_unit=c("responseunit","outcomeunit","measurementunit"),
+    dose=c("dose","dosemg","doseug","dosenm","dosemgkg","doseugkg","dosemgkgday","doseugkgday","concentration"),
+    value=c("value","response","individualresponse","observation","measurement","result"),
+    mean=c("mean","groupmean","meanvalue","meanresponse","means","meanserum","meanserumconc"),
+    sd=c("sd","std","stddev","standarddeviation"),
+    n=c("n","samplesize","samplecount","numberofanimals","numberofsubjects","nanimals","replicates","biologicaln"),
+    treatment=c("treatment","group","groupname","dosegroup","experimentalgroup"),
+    sex=c("sex","gender"),
+    generation=c("generation","generarion","gen","generationnumber"),
+    exposure=c("exposure","exposureduration","days_exposed"),
+    collection_time=c("collectiontime","timepoint","samplingtime"),
+    subgroup=c("subgroup","cohort","strain"),
+    species=c("species","organism","model")
+  )
+  result <- stats::setNames(rep("(none)",length(aliases)),names(aliases))
+  choose <- function(key) {
+    candidates <- aliases[[key]]
+    hit <- match(candidates,norm,nomatch=0L)
+    hit <- hit[hit>0L]
+    if(length(hit)) return(columns[hit[1]])
+    if(key=="dose") {
+      hit <- which(grepl("^dose(mg|ug|ng|g|mmol|umol)",norm))
+      if(length(hit)) return(columns[hit[1]])
+    }
+    if(key=="sd") {
+      hit <- which(grepl("^(sd|stddev|standarddeviation)",norm))
+      if(length(hit)) return(columns[hit[1]])
+    }
+    if(key=="mean" && mode=="summary") {
+      sd_idx <- which(grepl("^(sd|stddev|standarddeviation)",norm))
+      if(length(sd_idx)) {
+        paired <- sub("^(sd|stddev|standarddeviation)", "", norm[sd_idx])
+        paired_idx <- match(paired,norm)
+        paired_idx <- paired_idx[!is.na(paired_idx) & paired_idx>0L]
+        if(length(paired_idx)) return(columns[paired_idx[1]])
+      }
+    }
+    "(none)"
+  }
+  for(key in names(aliases)) result[[key]] <- choose(key)
+  result
+}
+
 # Unit conversion is explicit, multiplicative, and restricted to compatible dimensions.
 unit_table <- data.frame(unit=c('mg/kg/day','ug/kg/day','ng/kg/day','g','mg','ug','kg','U/L','ng/mL','ug/mL','mg/mL','%','g/100g','unitless'),
  dimension=c(rep('dose',3),rep('mass',4),'enzyme',rep('concentration',3),'relative','relative','unitless'),
