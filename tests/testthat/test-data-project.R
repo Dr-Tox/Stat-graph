@@ -50,3 +50,25 @@ testthat::test_that('endpoint and unit columns retain biological identity and no
  original <- map_table(tab,mapping,endpoint='',dose_unit='',response_unit='',target_dose='',target_response='')
  testthat::expect_equal(original$dose_unit,tab$dose_unit);testthat::expect_equal(original$response_unit,tab$response_unit)
 })
+
+testthat::test_that('header inference maps real-world names and pairs endpoint SD columns', {
+  headers <- c('dose_mg','mean_serum','study','generarion','sex','species',
+               'rel_liv_weigth','SD_ rel_liv_weigth','fetal_weight','SD_ fetal_weight','n')
+  m <- infer_import_mapping(headers,'summary')
+  testthat::expect_equal(m[['dose']],'dose_mg')
+  testthat::expect_equal(m[['dataset_id']],'study')
+  testthat::expect_equal(m[['generation']],'generarion')
+  testthat::expect_equal(m[['sex']],'sex')
+  testthat::expect_equal(m[['species']],'species')
+  testthat::expect_equal(m[['mean']],'rel_liv_weigth')
+  testthat::expect_equal(m[['sd']],'SD_ rel_liv_weigth')
+  testthat::expect_equal(m[['n']],'n')
+})
+testthat::test_that('summary header inference works when sample size is absent', {
+  headers <- c('dose_mg','study','rel_liv_weigth','SD_ rel_liv_weigth','sex')
+  m <- infer_import_mapping(headers,'summary')
+  testthat::expect_equal(m[['dose']],'dose_mg')
+  testthat::expect_equal(m[['mean']],'rel_liv_weigth')
+  testthat::expect_equal(m[['sd']],'SD_ rel_liv_weigth')
+  testthat::expect_equal(m[['n']],'(none)')
+})
