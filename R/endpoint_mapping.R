@@ -27,6 +27,17 @@ infer_import_mapping <- function(columns, mode=c("raw","summary")) {
   )
   result <- stats::setNames(rep("(none)",length(aliases)),names(aliases))
   choose <- function(key) {
+    # Prefer an SD/response pair over a generic "mean" column when several
+    # endpoints are present in the same source table.
+    if(key=="mean" && mode=="summary") {
+      sd_idx <- which(grepl("^(sd|stddev|standarddeviation)",norm))
+      if(length(sd_idx)) {
+        paired <- sub("^(sd|stddev|standarddeviation)", "", norm[sd_idx])
+        paired_idx <- match(paired,norm)
+        paired_idx <- paired_idx[!is.na(paired_idx) & paired_idx>0L]
+        if(length(paired_idx)) return(columns[paired_idx[1]])
+      }
+    }
     candidates <- aliases[[key]]
     hit <- match(candidates,norm,nomatch=0L)
     hit <- hit[hit>0L]
@@ -38,15 +49,6 @@ infer_import_mapping <- function(columns, mode=c("raw","summary")) {
     if(key=="sd") {
       hit <- which(grepl("^(sd|stddev|standarddeviation)",norm))
       if(length(hit)) return(columns[hit[1]])
-    }
-    if(key=="mean" && mode=="summary") {
-      sd_idx <- which(grepl("^(sd|stddev|standarddeviation)",norm))
-      if(length(sd_idx)) {
-        paired <- sub("^(sd|stddev|standarddeviation)", "", norm[sd_idx])
-        paired_idx <- match(paired,norm)
-        paired_idx <- paired_idx[!is.na(paired_idx) & paired_idx>0L]
-        if(length(paired_idx)) return(columns[paired_idx[1]])
-      }
     }
     "(none)"
   }
