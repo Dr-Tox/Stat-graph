@@ -86,7 +86,7 @@ data_server <- function(id,state) shiny::moduleServer(id,function(input,output,s
  })
  output$preview <- DT::renderDT({shiny::req(source()); DT::datatable(head(source(),100),options=list(scrollX=TRUE,pageLength=5))})
  output$mapping <- shiny::renderUI({
-   tab <- source(); cols <- names(tab); ns <- session$ns
+   tab <- source(); shiny::req(tab); cols <- names(tab); ns <- session$ns
    keys <- c('dataset_id','endpoint','dose_unit','response_unit',if(input$format!='wide') 'dose',if(input$format!='wide') if(input$mode=='raw') 'value' else c('mean','sd','n'),'treatment','species',factors)
    suggested <- infer_import_mapping(cols,input$mode)
    labels <- c(dataset_id='Study identifier (splits a table into independent studies)',endpoint='Biological endpoint column',dose_unit='Dose unit column',response_unit='Response unit column',dose='Dose column',value='Individual response column',mean='Group mean column',sd='Standard deviation (SD) column — optional',n='Sample size (n) column — optional for plots',treatment='Treatment / group name',species='Species / model column',sex='Sex',generation='Generation',exposure='Exposure duration',collection_time='Collection time',subgroup='Other experimental subgroup')
@@ -96,8 +96,10 @@ data_server <- function(id,state) shiny::moduleServer(id,function(input,output,s
      shiny::selectInput(ns(paste0('map_',key)),labels[[key]],c('Not in this table'='(none)',stats::setNames(cols,cols)),selected=selected)
    }
    required <- intersect(keys,c('dose',if(input$mode=='raw') 'value' else 'mean'))
-   warning <- if(input$mode=='summary' && (!nzchar(input$map_n %||% '') || identical(input$map_n,'(none)')))
-     shiny::div(class='alert alert-warning',role='alert','No sample-size (n) column is mapped. You can import and create graphs, but statistical inference will be unavailable for this endpoint.')
+   mapped_n <- input$map_n %||% suggested[['n']] %||% '(none)'
+   mapped_sd <- input$map_sd %||% suggested[['sd']] %||% '(none)'
+   warning <- if(input$mode=='summary' && (identical(mapped_n,'(none)') || identical(mapped_sd,'(none)')))
+     shiny::div(class='alert alert-warning',role='alert','Sample size (n) and/or SD is not mapped. You can import and create graphs, but statistical inference will be unavailable for this endpoint.')
      else NULL
    shiny::tagList(if(input$format=='wide') shiny::selectizeInput(ns('wide'),'Measurement columns (numeric dose headers)',cols,multiple=TRUE),
     lapply(required,field),shiny::tags$details(open=TRUE,shiny::tags$summary('Optional SD, sample size, groups, study IDs, species and endpoint / unit columns'),
