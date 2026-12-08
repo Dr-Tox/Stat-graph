@@ -22,7 +22,7 @@ server <- function(input,output,session) {
  axes_server('axes',state,cmp$prepared);graph_server('graphs',state,cmp$data);annotations_server('annotations',state)
  data_server('data',state);statistics_server('statistics',state);export_server('export',state,cmp)
  output$results <- DT::renderDT(DT::datatable(report_results(state$project),options=list(scrollX=TRUE)))
- output$descriptions <- DT::renderDT(DT::datatable(summarise_groups(cmp$data()),options=list(scrollX=TRUE)))
+ output$descriptions <- DT::renderDT({d <- cmp$data();summary <- d$mode=='summary';shiny::validate(shiny::need(!any(summary) || all(is.finite(d$n[summary]) & d$n[summary]>=2 & is.finite(d$sd[summary]) & d$sd[summary]>=0),'Descriptive statistics are unavailable because one or more summary groups lack SD or n. Graphs remain available in Compare Datasets.'));DT::datatable(summarise_groups(d),options=list(scrollX=TRUE))})
  last_data <- shiny::reactiveVal(NULL)
  last_restore <- shiny::reactiveVal(0L)
  shiny::observeEvent(state$project$data,{
